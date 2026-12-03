@@ -6,7 +6,7 @@ import { FinanceTabs } from "./_components/finance-tabs";
 export default function FinanceiroLayout({ children }: { children: ReactNode }) {
     return (
         <>
-            <PageHeader title="Financeiro" description="O que entra, o que sai e os planos mensais." />
+            <PageHeader title="Financeiro" description="O que entra, o que sai, os planos mensais e as metas." />
             <FinanceTabs />
             {children}
         </>

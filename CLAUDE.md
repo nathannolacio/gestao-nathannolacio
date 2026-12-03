@@ -616,6 +616,12 @@ rascunho → enviada → aprovada
     Contas puras e testadas em `lib/summary.ts` (`realized`, `openTotals`, `forecast`); leituras em `lib/finance-data.ts`
     (`getMoneyRows`, `getRecurring`). Atrasado entra só no mês atual da tabela "Próximos 3 meses"; "Em negociação" usa o total
     cheio e fica fora dela. A validade da proposta saiu da página pública para `lib/proposal-validity.ts` (`validUntil`).
+  - Spec 5, metas. Migration só aditiva `20261203150902_metas` (`monthly_goals`, `finance_settings` de linha única e
+    `proposals.worked_minutes`). Horas em MINUTOS inteiros. Regras e testes em `lib/goals.ts`; leitura em `lib/goal-data.ts`.
+  - A meta do mês nasce no 1º acesso ao Resumo ou às Metas (`ensureGoal`) e só muda se editada; mês sem acesso fica "sem meta".
+    Sugestão: 1 projeto a mais no mesmo ticket; no limite de horas, +20% no ticket (`PRICE_STEP_PERCENT`). A meta de valor
+    usa o VALOR FECHADO (proposta aprovada no mês, Pix já com desconto), não o recebido. Decisões fáceis de trocar.
+  - Capacidade usa o tempo médio medido; a estimativa manual só vale enquanto nenhum projeto no ar tem horas informadas.
   - Componentes reutilizáveis: `choice-pills.tsx` (escolha única em pílulas), `financeiro/_components/month-nav.tsx`,
     `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
     `use-action.ts` (envio de Server Action com erros).

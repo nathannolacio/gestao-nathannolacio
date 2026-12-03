@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { firstMonth, forecast, openTotals, realized } from "./summary.ts";
+import { averageReceived, firstMonth, forecast, openTotals, realized } from "./summary.ts";
 
 // Cenário da especificação, em 20/12.
 const today = "2026-12-20";
@@ -53,4 +53,15 @@ test("atrasado fica só no mês atual; despesa prevista não é gasto", () => {
 test("primeiro mês com movimento", () => {
     assert.equal(firstMonth(data, today), "2026-12");
     assert.equal(firstMonth({ received: [], open: [], expenses: [{ date: "2026-10-02", amount: 1 }] }, today), "2026-10");
+});
+
+test("média recebida usa só meses completos", () => {
+    const received = [
+        { receivedDate: "2026-10-05", receivedAmount: 100000, isPlan: false },
+        { receivedDate: "2026-11-05", receivedAmount: 30000, isPlan: false },
+        { receivedDate: "2026-12-05", receivedAmount: 999999, isPlan: false },
+    ];
+    assert.deepEqual(averageReceived(received, "2026-10", today), { months: 2, value: 65000 });
+    assert.deepEqual(averageReceived(received, "2026-01", today), { months: 3, value: 43333 });
+    assert.equal(averageReceived(received, "2026-12", today), null);
 });

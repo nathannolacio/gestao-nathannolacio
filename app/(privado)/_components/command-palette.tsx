@@ -22,6 +22,7 @@ const quickActions: Item[] = [
     { id: "q-receber", group: "Ir para", title: "Financeiro: a receber", href: "/financeiro/receber" },
     { id: "q-despesas", group: "Ir para", title: "Financeiro: despesas", href: "/financeiro/despesas" },
     { id: "q-planos", group: "Ir para", title: "Financeiro: planos mensais", href: "/financeiro/planos" },
+    { id: "q-metas", group: "Ir para", title: "Financeiro: metas", href: "/financeiro/metas" },
 ];
 
 const groupLabel: Record<SearchResult["kind"], string> = { lead: "Leads", client: "Clientes", proposal: "Propostas" };

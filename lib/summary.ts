@@ -74,3 +74,12 @@ export function daysAgo(date: string, today: string) {
     const days = daysBetween(date, today);
     return days <= 0 ? "hoje" : `há ${pluralDays(days)}`;
 }
+
+// Média recebida nos últimos 3 meses completos, ou em quantos existirem. Nulo se ainda não há mês completo.
+export function averageReceived(received: ReceivedRow[], first: string, today: string) {
+    const current = monthOf(today);
+    const months = [1, 2, 3].map((back) => addMonths(current, -back)).filter((month) => month >= first);
+    if (months.length === 0) return null;
+    const total = sum(received, (row) => (months.includes(monthOf(row.receivedDate)) ? row.receivedAmount : 0));
+    return { months: months.length, value: Math.round(total / months.length) };
+}
