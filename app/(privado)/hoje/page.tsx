@@ -5,6 +5,9 @@ import { db } from "@/db";
 import { count, gte, and, inArray, isNull } from "drizzle-orm";
 import { leads } from "@/db/schema";
 import { getOptionalUser } from "@/lib/auth";
+import { formatDayMonth } from "@/lib/dates";
+import { courtesyMessage, currentPrice, greetingName, needsCourtesyNotice } from "@/lib/plans";
+import { formatBRL } from "@/lib/proposal-calc";
 import {
     addDays,
     daysBetween,
@@ -18,6 +21,7 @@ import {
 import { ChatIcon, ClockIcon, ProposalsIcon, SparkIcon } from "../_components/icons";
 import { PageHeader, StatTile, buttonSecondary } from "../_components/page-header";
 import { ActivityChart, type ActivityPoint } from "./_components/activity-chart";
+import { CourtesyButtons } from "./_components/courtesy-buttons";
 import { PriorityBadge } from "../leads/_components/priority-badge";
 import { StageBadge } from "../leads/_components/stage-badge";
 
@@ -108,7 +112,7 @@ async function Painel() {
 
     const activityStart = addDays(today, -(ACTIVITY_DAYS - 1));
 
-    const [due, withoutNextStep, waitingProposals, recentContacts, funnel] = await Promise.all([
+    const [due, withoutNextStep, waitingProposals, recentContacts, funnel, courtesyPlans] = await Promise.all([
         db.query.leads.findMany({
             where: {
                 deletedAt: { isNull: true },
@@ -143,7 +147,13 @@ async function Painel() {
             .from(leads)
             .where(and(isNull(leads.deletedAt), inArray(leads.stage, [...openLeadStages])))
             .groupBy(leads.stage),
+        db.query.plans.findMany({
+            where: { cancelledAt: { isNull: true }, courtesyNoticeAt: { isNull: true }, billingStartsAt: { gt: today } },
+            with: { client: true },
+            orderBy: { billingStartsAt: "asc" },
+        }),
     ]);
+    const endingCourtesies = courtesyPlans.filter((plan) => needsCourtesyNotice(plan, today));
 
     // Contatos por dia (no fuso de São Paulo), com zero nos dias sem registro.
     const perDay = new Map<string, number>();
@@ -288,6 +298,40 @@ async function Painel() {
                         })}
                     </Section>
 
+                    {endingCourtesies.length > 0 && (
+                        <Section
+                            title={`Cortesias terminando · ${endingCourtesies.length}`}
+                            empty=""
+                            action={{ href: "/financeiro/planos", label: "Ver planos" }}
+                        >
+                            {endingCourtesies.map((plan) => {
+                                const value = currentPrice(plan, today);
+                                const endsAt = addDays(plan.billingStartsAt, -1);
+                                const left = daysBetween(today, endsAt);
+                                return (
+                                    <ActionRow
+                                        key={plan.id}
+                                        href={`/clientes/${plan.client.id}`}
+                                        title={plan.client.name}
+                                        subtitle={`Cortesia termina em ${formatDayMonth(endsAt)} (${
+                                            left === 0 ? "hoje" : left === 1 ? "falta 1 dia" : `faltam ${left} dias`
+                                        }) · ${formatBRL(value)}/mês a partir de ${formatDayMonth(plan.billingStartsAt)}`}
+                                    >
+                                        <CourtesyButtons
+                                            planId={plan.id}
+                                            clientName={plan.client.name}
+                                            phone={plan.client.phoneNumber}
+                                            message={courtesyMessage(greetingName(plan.client), {
+                                                billingStartsAt: plan.billingStartsAt,
+                                                value,
+                                            })}
+                                        />
+                                    </ActionRow>
+                                );
+                            })}
+                        </Section>
+                    )}
+
                     <Section title="Propostas aguardando resposta" empty="Nenhuma proposta enviada esperando resposta.">
                         {waitingProposals.map((proposal) => {
                             const days = proposal.sentAt ? daysBetween(todayInSaoPaulo(proposal.sentAt), today) : null;
@@ -393,6 +437,29 @@ function Section({
                 <ul className="admin-card divide-y divide-white/[0.05] overflow-hidden">{children}</ul>
             )}
         </section>
+    );
+}
+
+// Linha com botões de ação: só o texto é link (botão dentro de link não funciona).
+function ActionRow({
+    href,
+    title,
+    subtitle,
+    children,
+}: {
+    href: string;
+    title: string;
+    subtitle: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3">
+            <Link href={href} className="min-w-0 flex-1 basis-60 hover:text-dourado">
+                <span className="block text-sm font-medium wrap-break-word">{title}</span>
+                <span className="block text-xs text-admin-muted wrap-break-word">{subtitle}</span>
+            </Link>
+            {children}
+        </li>
     );
 }
 

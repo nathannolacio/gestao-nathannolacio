@@ -27,6 +27,44 @@ export const relations = defineRelations(schema, (r) => ({
             from: r.proposals.id,
             to: r.contracts.proposalId,
         }),
+        plan: r.one.plans({
+            from: r.proposals.id,
+            to: r.plans.proposalId,
+        }),
+        receivables: r.many.receivables({
+            from: r.proposals.id,
+            to: r.receivables.proposalId,
+        }),
+    },
+    plans: {
+        client: r.one.clients({
+            from: r.plans.clientId,
+            to: r.clients.id,
+            optional: false,
+        }),
+        proposal: r.one.proposals({
+            from: r.plans.proposalId,
+            to: r.proposals.id,
+        }),
+        receivables: r.many.receivables({
+            from: r.plans.id,
+            to: r.receivables.planId,
+        }),
+    },
+    receivables: {
+        client: r.one.clients({
+            from: r.receivables.clientId,
+            to: r.clients.id,
+            optional: false,
+        }),
+        proposal: r.one.proposals({
+            from: r.receivables.proposalId,
+            to: r.proposals.id,
+        }),
+        plan: r.one.plans({
+            from: r.receivables.planId,
+            to: r.plans.id,
+        }),
     },
     contracts: {
         proposal: r.one.proposals({
@@ -84,6 +122,10 @@ export const relations = defineRelations(schema, (r) => ({
         leads: r.many.leads({
             from: r.clients.id,
             to: r.leads.clientId,
+        }),
+        plans: r.many.plans({
+            from: r.clients.id,
+            to: r.plans.clientId,
         }),
     },
     leadContacts: {

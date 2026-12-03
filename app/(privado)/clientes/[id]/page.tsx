@@ -6,9 +6,13 @@ import * as z from "zod";
 import { db } from "@/db";
 import { missingContractFields } from "@/lib/client-contract";
 import { formatDocument } from "@/lib/document";
-import { formatPhone, leadSourceLabel, whatsappUrl } from "@/lib/leads";
+import { formatDayMonth } from "@/lib/dates";
+import { formatPhone, leadSourceLabel, todayInSaoPaulo, whatsappUrl } from "@/lib/leads";
+import { ensurePlanReceivables } from "@/lib/plan-receivables";
 import { formatBRL, totalFromRows } from "@/lib/proposal-calc";
 import { PageHeader, buttonPrimary, buttonSecondary } from "../../_components/page-header";
+import { NewPlanButton } from "../../financeiro/planos/_components/live-buttons";
+import { PlanCard } from "../../financeiro/planos/_components/plan-card";
 import { StatusBadge } from "../../propostas/_components/status-badge";
 
 type FichaClienteProps = { params: Promise<{ id: string }> };
@@ -36,6 +40,9 @@ async function Ficha({ params }: FichaClienteProps) {
     // O id vem da URL: valida antes de consultar (um texto qualquer quebraria o cast para uuid).
     if (!z.uuid().safeParse(id).success) notFound();
 
+    const today = todayInSaoPaulo();
+    await ensurePlanReceivables(today);
+
     const client = await db.query.clients.findFirst({
         where: { id, deletedAt: { isNull: true } },
         with: {
@@ -43,6 +50,10 @@ async function Ficha({ params }: FichaClienteProps) {
                 where: { deletedAt: { isNull: true } },
                 with: { items: true },
                 orderBy: { createdAt: "desc" },
+            },
+            plans: {
+                with: { proposal: { columns: { title: true } }, receivables: true },
+                orderBy: { createdAt: "asc" },
             },
             // Clientes antigos não têm lead (cadastrados direto na proposta): a origem fica em branco.
             leads: {
@@ -101,33 +112,51 @@ async function Ficha({ params }: FichaClienteProps) {
             </PageHeader>
 
             <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <Card title={`Propostas · ${client.proposals.length}`}>
-                    {client.proposals.length === 0 ? (
-                        <p className="text-sm text-admin-muted">Nenhuma proposta para este cliente.</p>
-                    ) : (
-                        <ul className="divide-y divide-admin-line">
-                            {client.proposals.map((proposal) => (
-                                <li key={proposal.id}>
-                                    <Link
-                                        href={`/propostas/${proposal.id}`}
-                                        className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors duration-150 hover:bg-white/[0.03]"
-                                    >
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-medium text-admin-text wrap-break-word">{proposal.title}</p>
-                                            <p className="text-xs text-admin-muted">
-                                                Criada em {dateOnly.format(proposal.createdAt)}
-                                            </p>
-                                        </div>
-                                        <span className="text-sm tabular-nums text-admin-text">
-                                            {formatBRL(totalFromRows(proposal))}
-                                        </span>
-                                        <StatusBadge status={proposal.status} />
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </Card>
+                <div className="space-y-8">
+                    {client.plans.map((plan) => (
+                        <PlanCard key={plan.id} plan={plan} clientName={client.name} today={today} />
+                    ))}
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-admin-line px-4 py-4 sm:px-5">
+                        <p className="text-sm text-admin-muted">
+                            {client.plans.length === 0 ? "Sem plano mensal" : "Outro site deste cliente?"}
+                        </p>
+                        <NewPlanButton
+                            label="+ Novo plano"
+                            clientId={client.id}
+                            subtitle={`${client.name} · para site fechado fora do sistema`}
+                            today={today}
+                        />
+                    </div>
+                    <Card title={`Propostas · ${client.proposals.length}`}>
+                        {client.proposals.length === 0 ? (
+                            <p className="text-sm text-admin-muted">Nenhuma proposta para este cliente.</p>
+                        ) : (
+                            <ul className="divide-y divide-admin-line">
+                                {client.proposals.map((proposal) => (
+                                    <li key={proposal.id}>
+                                        <Link
+                                            href={`/propostas/${proposal.id}`}
+                                            className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors duration-150 hover:bg-white/[0.03]"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-medium text-admin-text wrap-break-word">{proposal.title}</p>
+                                                <p className="text-xs text-admin-muted">
+                                                    {proposal.liveAt
+                                                        ? `No ar desde ${formatDayMonth(proposal.liveAt)}`
+                                                        : `Criada em ${dateOnly.format(proposal.createdAt)}`}
+                                                </p>
+                                            </div>
+                                            <span className="text-sm tabular-nums text-admin-text">
+                                                {formatBRL(totalFromRows(proposal))}
+                                            </span>
+                                            <StatusBadge status={proposal.status} />
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Card>
+                </div>
 
                 <div className="space-y-8">
                     <Card title="Contato">

@@ -5,6 +5,7 @@ import { getOptionalUser } from "@/lib/auth";
 import { Header } from "./_components/header";
 import { ServiceWorker } from "./_components/service-worker";
 import { Sidebar } from "./_components/sidebar";
+import { ToastProvider } from "./_components/toast";
 
 export const metadata = installableMetadata;
 export const viewport = installableViewport;
@@ -27,7 +28,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={<div className="h-16 shrink-0" />}>
           <SessionHeader />
         </Suspense>
-        <main className="min-w-0 flex-1 px-4 pt-2 pb-8 sm:px-6 md:px-5">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pt-2 pb-8 sm:px-6 md:px-5">
+          <ToastProvider>{children}</ToastProvider>
+        </main>
       </div>
       <ServiceWorker />
     </div>
