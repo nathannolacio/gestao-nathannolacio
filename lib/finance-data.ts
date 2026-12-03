@@ -1,7 +1,7 @@
 // Leituras do Financeiro usadas em mais de uma tela.
 import { db } from "@/db";
 import { isPaid } from "@/lib/expenses";
-import { greetingName } from "@/lib/plans";
+import { currentPrice, greetingName, planStatus, type PlanStatus } from "@/lib/plans";
 import { dueTodayMessage, overdueMessage } from "@/lib/receivables";
 
 // Tudo que ainda vai entrar, do vencimento mais antigo para o mais novo (sem data no fim). Proposta apagada não
@@ -48,4 +48,39 @@ export async function getExpenseSeries(today: string) {
         ...series,
         paidTotal: series.expenses.reduce((sum, row) => sum + (isPaid(row.date, today) ? row.amount : 0), 0),
     }));
+}
+
+// Tudo que o Resumo e as Metas somam. São poucas linhas (um negócio de uma pessoa), então a conta é feita em
+// lib/summary.ts e não em SQL.
+export async function getMoneyRows() {
+    const [received, open, expenses] = await Promise.all([
+        db.query.receivables.findMany({
+            where: { receivedDate: { isNotNull: true } },
+            columns: { receivedDate: true, receivedAmount: true, planId: true },
+        }),
+        getOpenReceivables(),
+        db.query.expenses.findMany({ columns: { date: true, amount: true } }),
+    ]);
+    return {
+        received: received.map((row) => ({
+            receivedDate: row.receivedDate!,
+            receivedAmount: row.receivedAmount ?? 0,
+            isPlan: row.planId !== null,
+        })),
+        open,
+        expenses,
+    };
+}
+
+// Receita recorrente: planos não cancelados, separando o que ainda está em cortesia.
+export async function getRecurring(today: string) {
+    const rows = await db.query.plans.findMany();
+    const sumOf = (status: PlanStatus) =>
+        rows.reduce((sum, plan) => sum + (planStatus(plan, today) === status ? currentPrice(plan, today) : 0), 0);
+    const courtesy = sumOf("courtesy");
+    return {
+        total: sumOf("active") + courtesy,
+        courtesy,
+        plans: rows.filter((plan) => planStatus(plan, today) !== "cancelled").length,
+    };
 }
