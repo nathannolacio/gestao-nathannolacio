@@ -597,6 +597,14 @@ rascunho → enviada → aprovada
   - Mensalidades são linhas de `receivables`, criadas até o fim do 3º mês seguinte. Não há cron: `ensurePlanReceivables(today)`
     (`lib/plan-receivables.ts`) completa os meses quando uma tela que as mostra abre. `plans.generated_through` impede
     que uma mensalidade apagada à mão volte; unique (plan_id, plan_month) impede duplicar.
+  - Spec 2, recebimentos (sem migration). Bloco "Recebimentos" na ficha da proposta aprovada: a sugestão vem da forma de pagamento
+    (`suggestReceivables` em `lib/receivables.ts`) e só é gravada ao salvar. Situação (Previsto/Vence hoje/Atrasado/Recebido/
+    Sem data) é CALCULADA (`situationOf`). Marcar o site no ar dá data às linhas do projeto que estão sem data.
+  - "Recebi" com valor menor pergunta: "Ainda vou receber" cria "<descrição> (restante)" sem data; "Não vou receber" encerra.
+    "Desfazer" volta a previsto, mas NÃO apaga o "(restante)" criado.
+  - `/financeiro/receber` (`?ver=recebidos`, `?mes=AAAA-MM`, `?cliente=<id>`, âncora `#sem-data`) e "Cobranças" em `/hoje`.
+    Cobrar abre o WhatsApp com a mensagem e grava `last_charged_at`; o envio é manual. Leituras em `lib/finance-data.ts`;
+    erros de regra nas actions via `FinanceError`/`runFinance` (`lib/finance-action.ts`).
   - Componentes reutilizáveis: `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
     `use-action.ts` (envio de Server Action com erros).
 - Pronto: documento do contrato (Etapa 2A da spec, 13/11/2026, branch `feat/contrato-documento`; testado no navegador

@@ -9,11 +9,14 @@ export function Modal({
     title,
     subtitle,
     onClose,
+    wide = false,
     children,
 }: {
     title: ReactNode;
     subtitle?: ReactNode;
     onClose: () => void;
+    // Para janelas com várias colunas (ex.: planejar recebimentos).
+    wide?: boolean;
     children: ReactNode;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
@@ -34,7 +37,9 @@ export function Modal({
                 onClose();
             }}
             onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-            className="m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-admin-sidebar/95 p-0 text-left text-admin-text shadow-2xl backdrop-blur-xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+            className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-admin-sidebar/95 p-0 text-left text-admin-text shadow-2xl backdrop-blur-xl backdrop:bg-black/60 backdrop:backdrop-blur-sm ${
+                wide ? "w-[min(44rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"
+            }`}
         >
             <div className="p-5 sm:p-7">
                 <h2 id={titleId} className="font-display text-xl font-semibold">

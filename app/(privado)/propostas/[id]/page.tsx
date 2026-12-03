@@ -27,6 +27,7 @@ import { PageHeader, buttonPrimary, buttonSecondary } from "../../_components/pa
 import { ClaudeButton } from "../../leads/_components/claude-button";
 import { FollowUpForm } from "../_components/follow-up-form";
 import { ProjectSection } from "../_components/project-section";
+import { ReceivablesSection } from "../_components/receivables-section";
 import { ProposalActions } from "../_components/proposal-actions";
 import { StatusBadge } from "../_components/status-badge";
 
@@ -74,6 +75,8 @@ async function Ficha({ params }: FichaPropostaProps) {
             lead: { columns: { id: true, businessName: true, contactName: true } },
             contacts: { orderBy: { createdAt: "desc" } },
             views: { orderBy: { viewedAt: "asc" }, columns: { viewedAt: true } },
+            // Datadas em ordem; as sem data vêm no fim (nulos por último no Postgres).
+            receivables: { orderBy: { expectedDate: "asc", createdAt: "asc" } },
             plan: {
                 with: {
                     receivables: { where: { receivedDate: { isNotNull: true } }, columns: { id: true }, limit: 1 },
@@ -187,6 +190,17 @@ async function Ficha({ params }: FichaPropostaProps) {
                     proposal={proposal}
                     client={client}
                     plan={proposal.plan && { ...proposal.plan, hasReceipts: proposal.plan.receivables.length > 0 }}
+                    today={today}
+                />
+            )}
+
+            {proposal.status === "approved" && (
+                <ReceivablesSection
+                    proposal={proposal}
+                    client={client}
+                    rows={proposal.receivables}
+                    total={total}
+                    approvedAt={todayInSaoPaulo(proposal.approvedAt ?? proposal.createdAt)}
                     today={today}
                 />
             )}

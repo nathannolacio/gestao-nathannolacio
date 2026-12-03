@@ -73,6 +73,21 @@ export async function insertPlan(
     return plan;
 }
 
+// Recebimentos previstos do projeto que seguem a data "no ar": ao marcar, os sem data; ao corrigir, os que estavam
+// na data antiga. `to` nulo (desmarcou) devolve estes para "sem data".
+export async function moveProjectReceivables(tx: Tx, proposalId: string, from: string | null, to: string | null) {
+    await tx
+        .update(receivables)
+        .set({ expectedDate: to })
+        .where(
+            and(
+                eq(receivables.proposalId, proposalId),
+                isNull(receivables.receivedDate),
+                from === null ? isNull(receivables.expectedDate) : eq(receivables.expectedDate, from),
+            ),
+        );
+}
+
 export async function planHasReceipts(tx: Tx, planId: string) {
     const [row] = await tx
         .select({ id: receivables.id })

@@ -26,7 +26,7 @@ async function ListaPlanos() {
         with: {
             client: { columns: { id: true, name: true } },
             receivables: {
-                where: { receivedDate: { isNull: true }, expectedDate: { gte: today } },
+                where: { receivedDate: { isNull: true }, planMonth: { isNotNull: true }, expectedDate: { gte: today } },
                 orderBy: { expectedDate: "asc" },
                 limit: 1,
             },
