@@ -5,12 +5,14 @@ import { db } from "@/db";
 import { addMonths, capitalize, formatDayMonth, monthLabel, monthName, monthOf, monthSchema } from "@/lib/dates";
 import { ensureExpenses } from "@/lib/expense-series";
 import { getMoneyRows, getRecurring } from "@/lib/finance-data";
+import { getGoalData } from "@/lib/goal-data";
 import { todayInSaoPaulo } from "@/lib/leads";
 import { ensurePlanReceivables } from "@/lib/plan-receivables";
 import { formatBRL, totalFromRows } from "@/lib/proposal-calc";
 import { validUntil } from "@/lib/proposal-validity";
 import { daysAgo, firstMonth, forecast, openTotals, realized } from "@/lib/summary";
 import { MonthNav } from "./_components/month-nav";
+import { GoalProgress, longTermProgress } from "./metas/_components/goal-progress";
 
 type ResumoProps = { searchParams: Promise<{ mes?: string }> };
 
@@ -43,6 +45,7 @@ async function Conteudo({ searchParams }: ResumoProps) {
 
     return (
         <div className="mt-5 space-y-8">
+            {isCurrent && <MetaDoMes today={today} />}
             <section aria-label={`Resultado de ${monthLabel(month)}`}>
                 <MonthNav
                     month={month}
@@ -96,6 +99,27 @@ async function Conteudo({ searchParams }: ResumoProps) {
                 </>
             )}
         </div>
+    );
+}
+
+// Cartão da meta. A lógica e as edições estão em /financeiro/metas.
+async function MetaDoMes({ today }: { today: string }) {
+    const data = await getGoalData(today);
+    return (
+        <section aria-labelledby="meta-do-mes" className="admin-card admin-card-featured p-4 sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 id="meta-do-mes" className="font-medium">
+                    Meta de {monthName(data.current)}
+                </h2>
+                <Link href="/financeiro/metas" className="text-sm text-dourado hover:underline">
+                    Ver metas →
+                </Link>
+            </div>
+            <GoalProgress data={data} />
+            <p className="mt-2 text-sm text-admin-muted tabular-nums">
+                Rumo aos {formatBRL(data.settings.longTermGoal)}: {longTermProgress(data)}
+            </p>
+        </section>
     );
 }
 

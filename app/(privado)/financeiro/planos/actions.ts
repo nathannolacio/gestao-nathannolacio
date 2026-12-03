@@ -19,6 +19,7 @@ import {
     cancelPlanSchema,
     createPlanSchema,
     planIdSchema,
+    proposalHoursSchema,
     proposalIdSchema,
     proposalLiveSchema,
     updatePlanSchema,
@@ -29,7 +30,7 @@ export async function setProposalLive(input: unknown) {
     await requireUser();
     const result = proposalLiveSchema.safeParse(input);
     if (!result.success) return invalid(result.error);
-    const { proposalId, liveAt } = result.data;
+    const { proposalId, liveAt, hours } = result.data;
     const today = todayInSaoPaulo();
 
     return runFinance(() =>
@@ -41,7 +42,10 @@ export async function setProposalLive(input: unknown) {
                 .for("update");
             if (!proposal) throw new FinanceError("Só uma proposta aprovada pode ter site no ar.");
 
-            await tx.update(proposals).set({ liveAt }).where(eq(proposals.id, proposalId));
+            await tx
+                .update(proposals)
+                .set({ liveAt, ...(hours !== undefined && { workedMinutes: hours }) })
+                .where(eq(proposals.id, proposalId));
             // O saldo "na entrega" (recebimento do projeto sem data) ganha a data em que o site foi ao ar. Se a data
             // for corrigida depois, o que veio dela acompanha.
             await moveProjectReceivables(tx, proposalId, proposal.liveAt, liveAt);
@@ -59,6 +63,24 @@ export async function setProposalLive(input: unknown) {
             return { proposalId, clientId: proposal.clientId };
         }),
     );
+}
+
+// Horas gastas no projeto, informadas (ou apagadas) depois.
+export async function setProposalHours(input: unknown) {
+    await requireUser();
+    const result = proposalHoursSchema.safeParse(input);
+    if (!result.success) return invalid(result.error);
+    const { proposalId, hours } = result.data;
+
+    return runFinance(async () => {
+        const [row] = await db
+            .update(proposals)
+            .set({ workedMinutes: hours })
+            .where(and(eq(proposals.id, proposalId), eq(proposals.status, "approved"), isNull(proposals.deletedAt)))
+            .returning({ id: proposals.id });
+        if (!row) throw new FinanceError("Só uma proposta aprovada tem horas de projeto.");
+        return { proposalId };
+    });
 }
 
 // Desfaz a marcação: o projeto volta para "em execução" e o plano some, desde que nada tenha sido recebido.

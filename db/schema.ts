@@ -80,6 +80,8 @@ export const proposals = snakeCase.table("proposals", {
     nextFollowUpAt: date({ mode: "string" }),
     // Dia em que o site foi ao ar (data em São Paulo). Nula em proposta aprovada = projeto em execução.
     liveAt: date({ mode: "string" }),
+    // Tempo gasto no projeto, em minutos (opcional). Alimenta o tempo médio por projeto das Metas.
+    workedMinutes: integer(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
 })
@@ -322,3 +324,25 @@ export const expenses = snakeCase.table("expenses", {
 }, (table) => [
     unique().on(table.seriesId, table.occurrence),
 ])
+
+// Meta de cada mês. Nasce da sugestão no primeiro acesso do mês e só muda se for editada.
+export const monthlyGoals = snakeCase.table("monthly_goals", {
+    // "AAAA-MM".
+    month: varchar({ length: 7 }).primaryKey(),
+    projects: smallint().notNull(),
+    // Nulo = sem meta de valor (mês anterior sem projetos para calcular o ticket).
+    value: integer(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})
+
+// Linha única (id = 1) com a capacidade e a meta de longo prazo. Sem linha, valem os padrões de lib/goals.ts.
+export const financeSettings = snakeCase.table("finance_settings", {
+    id: smallint().primaryKey().default(1),
+    weeklyMinutes: integer().notNull(),
+    paidPercent: smallint().notNull(),
+    projectMinutes: integer().notNull(),
+    planMinutes: integer().notNull(),
+    longTermGoal: integer().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})

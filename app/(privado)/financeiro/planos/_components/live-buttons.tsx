@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { addDays } from "@/lib/leads";
 import { formatBRL } from "@/lib/proposal-calc";
+import { minutesToInput } from "@/lib/goals";
 import { formatCentsAsReais, parseReaisToCents } from "@/lib/money";
 import { DEFAULT_PLAN_VALUE } from "@/lib/plans";
 import { buttonPrimary, buttonSecondary } from "../../../_components/page-header";
 import { Modal, ModalFooter } from "../../../_components/modal";
 import { useAction } from "../../../_components/use-action";
 import { Field, inputClass } from "../../../propostas/_components/proposal-form";
-import { createPlan, setProposalLive, unsetProposalLive } from "../actions";
+import { createPlan, setProposalHours, setProposalLive, unsetProposalLive } from "../actions";
 import { PlanPreview } from "./plan-preview";
 
 const presetClass =
@@ -47,6 +48,7 @@ export function LiveDateButton(props: LiveProps) {
 
 function LiveDateModal({ proposalId, subtitle, today, liveAt, planValue, locked, onClose }: LiveProps & { onClose: () => void }) {
     const [date, setDate] = useState(liveAt ?? today);
+    const [hours, setHours] = useState("");
     const { run, pending, fieldErrors, formError } = useAction();
     const yesterday = addDays(today, -1);
 
@@ -57,7 +59,11 @@ function LiveDateModal({ proposalId, subtitle, today, liveAt, planValue, locked,
                 className="space-y-5"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    void run(() => setProposalLive({ proposalId, liveAt: date }), onClose);
+                    void run(
+                        // Ao corrigir a data, as horas já informadas ficam como estão.
+                        () => setProposalLive({ proposalId, liveAt: date, hours: liveAt === null ? hours : undefined }),
+                        onClose,
+                    );
                 }}
             >
                 <Field label="Data em que o site foi ao ar" htmlFor="live-date" errors={fieldErrors.liveAt}>
@@ -84,6 +90,8 @@ function LiveDateModal({ proposalId, subtitle, today, liveAt, planValue, locked,
                     </div>
                 </Field>
 
+                {liveAt === null && <HoursField value={hours} onChange={setHours} errors={fieldErrors.hours} />}
+
                 {locked ? (
                     <p className="text-sm text-admin-muted">Só a data muda. As mensalidades do plano ficam como estão.</p>
                 ) : planValue === null ? (
@@ -100,6 +108,78 @@ function LiveDateModal({ proposalId, subtitle, today, liveAt, planValue, locked,
                     </button>
                     <button type="submit" disabled={pending} className={`cursor-pointer disabled:opacity-60 ${buttonPrimary}`}>
                         {pending ? "Salvando..." : "Confirmar"}
+                    </button>
+                </ModalFooter>
+            </form>
+        </Modal>
+    );
+}
+
+function HoursField({ value, onChange, errors }: { value: string; onChange: (value: string) => void; errors?: string[] }) {
+    return (
+        <Field
+            label="Horas gastas no projeto (opcional)"
+            htmlFor="worked-hours"
+            hint="Entra no tempo médio por projeto (Metas)."
+            errors={errors}
+        >
+            <input
+                id="worked-hours"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Ex.: 7,5"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                className={inputClass}
+            />
+        </Field>
+    );
+}
+
+// "Informar horas" / "Editar horas" no bloco Projeto.
+export function HoursButton({ proposalId, subtitle, minutes }: { proposalId: string; subtitle: string; minutes: number | null }) {
+    const [open, setOpen] = useState(false);
+    const label = minutes === null ? "Informar horas" : "Editar horas";
+    return (
+        <>
+            <button type="button" onClick={() => setOpen(true)} className="cursor-pointer text-dourado hover:underline">
+                {label}
+            </button>
+            {open && <HoursModal proposalId={proposalId} subtitle={subtitle} minutes={minutes} onClose={() => setOpen(false)} />}
+        </>
+    );
+}
+
+function HoursModal({
+    proposalId,
+    subtitle,
+    minutes,
+    onClose,
+}: {
+    proposalId: string;
+    subtitle: string;
+    minutes: number | null;
+    onClose: () => void;
+}) {
+    const [hours, setHours] = useState(minutes === null ? "" : minutesToInput(minutes));
+    const { run, pending, fieldErrors, formError } = useAction();
+    return (
+        <Modal title="Horas gastas no projeto" subtitle={subtitle} onClose={onClose}>
+            <form
+                noValidate
+                className="space-y-5"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(() => setProposalHours({ proposalId, hours }), onClose);
+                }}
+            >
+                <HoursField value={hours} onChange={setHours} errors={fieldErrors.hours} />
+                <ModalFooter error={formError}>
+                    <button type="button" onClick={onClose} className={`cursor-pointer ${buttonSecondary}`}>
+                        Cancelar
+                    </button>
+                    <button type="submit" disabled={pending} className={`cursor-pointer disabled:opacity-60 ${buttonPrimary}`}>
+                        {pending ? "Salvando..." : "Salvar"}
                     </button>
                 </ModalFooter>
             </form>

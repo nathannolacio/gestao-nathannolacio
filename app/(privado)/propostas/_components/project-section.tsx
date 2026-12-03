@@ -2,11 +2,12 @@ import Link from "next/link";
 import { formatDayMonth } from "@/lib/dates";
 import { addDays } from "@/lib/leads";
 import { currentPrice, planStatus, type PlanPrice } from "@/lib/plans";
+import { hoursAndMinutes } from "@/lib/goals";
 import { formatBRL } from "@/lib/proposal-calc";
-import { LiveDateButton, NewPlanButton, UnsetLiveButton } from "../../financeiro/planos/_components/live-buttons";
+import { HoursButton, LiveDateButton, NewPlanButton, UnsetLiveButton } from "../../financeiro/planos/_components/live-buttons";
 
 type ProjectSectionProps = {
-    proposal: { id: string; title: string; liveAt: string | null; hostingMonthly: number | null };
+    proposal: { id: string; title: string; liveAt: string | null; hostingMonthly: number | null; workedMinutes: number | null };
     client: { id: string; name: string };
     plan: {
         billingStartsAt: string;
@@ -45,6 +46,12 @@ export function ProjectSection({ proposal, client, plan, today }: ProjectSection
                             {proposal.hostingMonthly === null
                                 ? "Sem plano mensal previsto na proposta."
                                 : `Plano mensal previsto na proposta: ${formatBRL(proposal.hostingMonthly)}/mês, começa quando o site for ao ar.`}
+                        </p>
+                    )}
+                    {live && (
+                        <p className="mt-2 text-sm text-admin-muted">
+                            Horas gastas: {proposal.workedMinutes === null ? "—" : hoursAndMinutes(proposal.workedMinutes)}{" "}
+                            <HoursButton proposalId={proposal.id} subtitle={subtitle} minutes={proposal.workedMinutes} />
                         </p>
                     )}
                     {live && !plan && <p className="mt-2 text-sm text-admin-muted">Sem plano mensal</p>}
