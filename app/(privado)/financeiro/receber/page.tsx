@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import * as z from "zod";
 import { db } from "@/db";
-import { capitalize, formatDayMonth, monthLabel, monthName, monthOf, pluralDays } from "@/lib/dates";
+import { capitalize, formatDayMonth, monthLabel, monthName, monthOf, monthSchema, pluralDays } from "@/lib/dates";
 import { chargeMessage, getOpenReceivables, receivableHref, type OpenReceivableRow } from "@/lib/finance-data";
 import { daysBetween, todayInSaoPaulo } from "@/lib/leads";
 import { ensurePlanReceivables } from "@/lib/plan-receivables";
@@ -22,8 +22,6 @@ export default function Receber({ searchParams }: ReceberProps) {
         </Suspense>
     );
 }
-
-const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
 
 async function Conteudo({ searchParams }: ReceberProps) {
     await connection();

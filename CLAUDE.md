@@ -605,7 +605,15 @@ rascunho → enviada → aprovada
   - `/financeiro/receber` (`?ver=recebidos`, `?mes=AAAA-MM`, `?cliente=<id>`, âncora `#sem-data`) e "Cobranças" em `/hoje`.
     Cobrar abre o WhatsApp com a mensagem e grava `last_charged_at`; o envio é manual. Leituras em `lib/finance-data.ts`;
     erros de regra nas actions via `FinanceError`/`runFinance` (`lib/finance-action.ts`).
-  - Componentes reutilizáveis: `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
+  - Spec 3, despesas. Migration só aditiva `20261203150004_despesas` (`expenses`, `expense_series` e 2 enums). "Paga" não é coluna:
+    data de hoje ou passada = paga (`isPaid` em `lib/expenses.ts`). Categorias fixas no enum.
+  - Despesa que repete = uma regra (`expense_series`) + ocorrências numeradas em `expenses`. As datas saem da âncora
+    (`anchor_date` + `anchor_occurrence`): mudar o dia "desta em diante" move a âncora, sem criar outra regra. `generated` impede
+    que uma apagada à mão volte. Sem fim: criada até o 3º mês seguinte por `ensureExpenses(today)` ao abrir a tela; com N
+    vezes, todas de uma vez. "Esta e as próximas"/"Todas"/encerrar ficam em `lib/expense-series.ts`.
+  - `/financeiro/despesas` (`?mes=AAAA-MM`, `?nova=1` abre a janela) e `/financeiro/despesas/repetem`.
+  - Componentes reutilizáveis: `choice-pills.tsx` (escolha única em pílulas), `financeiro/_components/month-nav.tsx`,
+    `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
     `use-action.ts` (envio de Server Action com erros).
 - Pronto: documento do contrato (Etapa 2A da spec, 13/11/2026, branch `feat/contrato-documento`; testado no navegador
   com banco local, inclusive o PDF). Migration NOVA e só aditiva `20261113231604_contratos` (enum `contract_kind`,

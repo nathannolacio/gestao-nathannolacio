@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 const tabs = [
     { href: "/financeiro/receber", label: "A receber" },
+    { href: "/financeiro/despesas", label: "Despesas" },
     { href: "/financeiro/planos", label: "Planos" },
 ];
 
@@ -31,7 +32,8 @@ function Tabs({ active }: { active: string | null }) {
         >
             <div className="inline-flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1">
                 {tabs.map((tab) => {
-                    const current = tab.href === active;
+                    // startsWith: a aba continua acesa nas telas de dentro (ex.: /despesas/repetem).
+                    const current = active?.startsWith(tab.href) ?? false;
                     return (
                         <Link
                             key={tab.href}

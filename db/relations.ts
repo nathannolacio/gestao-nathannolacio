@@ -66,6 +66,18 @@ export const relations = defineRelations(schema, (r) => ({
             to: r.plans.id,
         }),
     },
+    expenses: {
+        series: r.one.expenseSeries({
+            from: r.expenses.seriesId,
+            to: r.expenseSeries.id,
+        }),
+    },
+    expenseSeries: {
+        expenses: r.many.expenses({
+            from: r.expenseSeries.id,
+            to: r.expenses.seriesId,
+        }),
+    },
     contracts: {
         proposal: r.one.proposals({
             from: r.contracts.proposalId,
