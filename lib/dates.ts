@@ -59,6 +59,9 @@ export function pluralDays(days: number) {
     return `${days} ${days === 1 ? "dia" : "dias"}`;
 }
 
+// Mês que vem na URL (?mes=2026-12).
+export const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+
 // Data vinda do navegador: formato e dia existente (z.iso.date recusa 2026-02-30) e faixa que faz sentido.
 export const isoDateSchema = z.iso
     .date({ error: "Data inválida." })

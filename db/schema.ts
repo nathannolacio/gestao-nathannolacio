@@ -4,6 +4,7 @@ import type { ItemScope } from "../lib/proposal-scope.ts";
 import type { LeadDiagnosis } from "../lib/leads.ts";
 import type { ContractInputs } from "../lib/contracts.ts";
 import type { PlanPrice } from "../lib/plans.ts";
+import { expenseCategories, expenseFrequencies } from "../lib/expenses.ts";
 import { boolean, date, integer, jsonb, pgEnum, smallint, snakeCase, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
@@ -283,4 +284,41 @@ export const receivables = snakeCase.table("receivables", {
 }, (table) => [
     // Duas telas abertas ao mesmo tempo não criam a mesma mensalidade duas vezes.
     unique().on(table.planId, table.planMonth),
+])
+
+export const expenseCategoryEnum = pgEnum("expense_category", expenseCategories);
+export const expenseFrequencyEnum = pgEnum("expense_frequency", expenseFrequencies);
+
+// Regra de uma despesa que repete. As ocorrências são linhas de `expenses`, numeradas a partir de 1.
+export const expenseSeries = snakeCase.table("expense_series", {
+    id: uuid().defaultRandom().primaryKey(),
+    description: varchar({ length: 100 }).notNull(),
+    category: expenseCategoryEnum().notNull(),
+    amount: integer().notNull(),
+    frequency: expenseFrequencyEnum().notNull(),
+    // Âncora do calendário: a ocorrência `anchorOccurrence` cai em `anchorDate`; as outras são contadas a partir dela.
+    // Mudar o dia "desta em diante" só move a âncora, sem criar outra regra.
+    anchorDate: date({ mode: "string" }).notNull(),
+    anchorOccurrence: smallint().default(1).notNull(),
+    // Quantas vezes acontece. Nulo = sem fim. Encerrar grava aqui a última que vale.
+    occurrences: smallint(),
+    // Última ocorrência já criada. Sem isso, uma despesa apagada à mão voltaria sozinha.
+    generated: smallint().default(0).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})
+
+// Paga ou prevista não é coluna: despesa com data de hoje ou passada está paga (lib/expenses.ts).
+export const expenses = snakeCase.table("expenses", {
+    id: uuid().defaultRandom().primaryKey(),
+    description: varchar({ length: 100 }).notNull(),
+    category: expenseCategoryEnum().notNull(),
+    amount: integer().notNull(),
+    date: date({ mode: "string" }).notNull(),
+    seriesId: uuid().references(() => expenseSeries.id),
+    occurrence: smallint(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+    unique().on(table.seriesId, table.occurrence),
 ])

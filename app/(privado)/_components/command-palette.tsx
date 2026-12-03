@@ -12,12 +12,14 @@ const quickActions: Item[] = [
     { id: "q-novo-lead", group: "Ações", title: "Novo lead", href: "/leads/novo" },
     { id: "q-importar", group: "Ações", title: "Importar lista de prospecção", href: "/leads/importar" },
     { id: "q-proposta", group: "Ações", title: "Nova proposta", href: "/propostas/nova" },
+    { id: "q-despesa", group: "Ações", title: "Nova despesa", href: "/financeiro/despesas?nova=1" },
     { id: "q-hoje", group: "Ir para", title: "Hoje", href: "/hoje" },
     { id: "q-pipeline", group: "Ir para", title: "Pipeline", href: "/pipeline" },
     { id: "q-leads", group: "Ir para", title: "Leads", href: "/leads" },
     { id: "q-propostas", group: "Ir para", title: "Propostas", href: "/propostas" },
     { id: "q-clientes", group: "Ir para", title: "Clientes", href: "/clientes" },
     { id: "q-receber", group: "Ir para", title: "Financeiro: a receber", href: "/financeiro/receber" },
+    { id: "q-despesas", group: "Ir para", title: "Financeiro: despesas", href: "/financeiro/despesas" },
     { id: "q-planos", group: "Ir para", title: "Financeiro: planos mensais", href: "/financeiro/planos" },
 ];
 

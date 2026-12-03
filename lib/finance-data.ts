@@ -1,5 +1,6 @@
 // Leituras do Financeiro usadas em mais de uma tela.
 import { db } from "@/db";
+import { isPaid } from "@/lib/expenses";
 import { greetingName } from "@/lib/plans";
 import { dueTodayMessage, overdueMessage } from "@/lib/receivables";
 
@@ -35,4 +36,16 @@ export function chargeMessage(row: OpenReceivableRow & { expectedDate: string },
     };
     const name = greetingName(row.client);
     return row.expectedDate < today ? overdueMessage(name, charge) : dueTodayMessage(name, charge);
+}
+
+// Regras de despesas que repetem, com as ocorrências já criadas e quanto delas já foi pago.
+export async function getExpenseSeries(today: string) {
+    const rows = await db.query.expenseSeries.findMany({
+        with: { expenses: { columns: { occurrence: true, date: true, amount: true } } },
+        orderBy: { createdAt: "asc" },
+    });
+    return rows.map((series) => ({
+        ...series,
+        paidTotal: series.expenses.reduce((sum, row) => sum + (isPaid(row.date, today) ? row.amount : 0), 0),
+    }));
 }
