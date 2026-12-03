@@ -68,6 +68,14 @@ export function ClientsIcon({ className }: IconProps) {
   );
 }
 
+export function FinanceIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 19.5h16M6.5 16v-4M12 16V5.5M17.5 16V9" />
+    </Icon>
+  );
+}
+
 export function TemplateIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

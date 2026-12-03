@@ -3,7 +3,9 @@ import type { FixedContent } from "../lib/proposal-content.ts";
 import type { ItemScope } from "../lib/proposal-scope.ts";
 import type { LeadDiagnosis } from "../lib/leads.ts";
 import type { ContractInputs } from "../lib/contracts.ts";
-import { boolean, date, integer, jsonb, pgEnum, smallint, snakeCase, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import type { PlanPrice } from "../lib/plans.ts";
+import { expenseCategories, expenseFrequencies } from "../lib/expenses.ts";
+import { boolean, date, integer, jsonb, pgEnum, smallint, snakeCase, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
 export const clientType = pgEnum("client_type", ["PF", "PJ"]);
@@ -76,6 +78,10 @@ export const proposals = snakeCase.table("proposals", {
     cardInstallments: smallint(),
     // Próximo lembrete de follow-up de uma proposta enviada (data em São Paulo, sem hora).
     nextFollowUpAt: date({ mode: "string" }),
+    // Dia em que o site foi ao ar (data em São Paulo). Nula em proposta aprovada = projeto em execução.
+    liveAt: date({ mode: "string" }),
+    // Tempo gasto no projeto, em minutos (opcional). Alimenta o tempo médio por projeto das Metas.
+    workedMinutes: integer(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
 })
@@ -220,4 +226,123 @@ export const contracts = snakeCase.table("contracts", {
     inputs: jsonb().$type<ContractInputs>().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp({ withTimezone: true }),
+})
+
+
+// ---------------------------------------------------------------------------
+// Financeiro: planos mensais e recebimentos.
+// ---------------------------------------------------------------------------
+
+export const planCancelReasonEnum = pgEnum("plan_cancel_reason", ["declined", "cancelled", "other"]);
+
+// Plano mensal (hospedagem e manutenção) de um site no ar. O status (cortesia, ativo, cancelado) e o fim da
+// cortesia (véspera de `billingStartsAt`) são CALCULADOS em `lib/plans.ts`.
+export const plans = snakeCase.table("plans", {
+    id: uuid().defaultRandom().primaryKey(),
+    clientId: uuid().notNull().references(() => clients.id),
+    // Nulo = site fechado fora do sistema. Uma proposta tem no máximo um plano.
+    proposalId: uuid().references(() => proposals.id).unique(),
+    liveAt: date({ mode: "string" }).notNull(),
+    // Dia da 1ª mensalidade. Fica guardado (e não recalculado de `liveAt`) porque corrigir a data "no ar"
+    // depois de receber uma mensalidade não pode mexer nas cobranças.
+    billingStartsAt: date({ mode: "string" }).notNull(),
+    dueDay: smallint().notNull(),
+    // Preços com data de início: o reajuste entra como um preço novo e não altera o que já passou.
+    prices: jsonb().$type<PlanPrice[]>().notNull(),
+    // Último mês ("AAAA-MM") com mensalidade já criada. Sem isso, uma mensalidade apagada à mão voltaria sozinha.
+    generatedThrough: varchar({ length: 7 }),
+    // Dia em que o cliente foi avisado do fim da cortesia.
+    courtesyNoticeAt: date({ mode: "string" }),
+    cancelledAt: date({ mode: "string" }),
+    cancelReason: planCancelReasonEnum(),
+    cancelNote: varchar({ length: 200 }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})
+
+export const receiptMethodEnum = pgEnum("receipt_method", [
+    "pix", "asaas_card", "asaas_boleto", "asaas_pix", "cash", "other",
+]);
+
+// Dinheiro que entra (ou vai entrar): mensalidades, parcelas e avulsos. A situação (previsto, atrasado,
+// recebido, sem data) é CALCULADA pelas datas. `received*` e `method` andam juntos.
+export const receivables = snakeCase.table("receivables", {
+    id: uuid().defaultRandom().primaryKey(),
+    clientId: uuid().notNull().references(() => clients.id),
+    proposalId: uuid().references(() => proposals.id),
+    planId: uuid().references(() => plans.id),
+    // Só mensalidade: o mês ("AAAA-MM") a que ela se refere.
+    planMonth: varchar({ length: 7 }),
+    description: varchar({ length: 100 }).notNull(),
+    expectedAmount: integer().notNull(),
+    // Nula = sem data (ex.: saldo na entrega).
+    expectedDate: date({ mode: "string" }),
+    receivedAmount: integer(),
+    receivedDate: date({ mode: "string" }),
+    method: receiptMethodEnum(),
+    lastChargedAt: date({ mode: "string" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+    // Duas telas abertas ao mesmo tempo não criam a mesma mensalidade duas vezes.
+    unique().on(table.planId, table.planMonth),
+])
+
+export const expenseCategoryEnum = pgEnum("expense_category", expenseCategories);
+export const expenseFrequencyEnum = pgEnum("expense_frequency", expenseFrequencies);
+
+// Regra de uma despesa que repete. As ocorrências são linhas de `expenses`, numeradas a partir de 1.
+export const expenseSeries = snakeCase.table("expense_series", {
+    id: uuid().defaultRandom().primaryKey(),
+    description: varchar({ length: 100 }).notNull(),
+    category: expenseCategoryEnum().notNull(),
+    amount: integer().notNull(),
+    frequency: expenseFrequencyEnum().notNull(),
+    // Âncora do calendário: a ocorrência `anchorOccurrence` cai em `anchorDate`; as outras são contadas a partir dela.
+    // Mudar o dia "desta em diante" só move a âncora, sem criar outra regra.
+    anchorDate: date({ mode: "string" }).notNull(),
+    anchorOccurrence: smallint().default(1).notNull(),
+    // Quantas vezes acontece. Nulo = sem fim. Encerrar grava aqui a última que vale.
+    occurrences: smallint(),
+    // Última ocorrência já criada. Sem isso, uma despesa apagada à mão voltaria sozinha.
+    generated: smallint().default(0).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})
+
+// Paga ou prevista não é coluna: despesa com data de hoje ou passada está paga (lib/expenses.ts).
+export const expenses = snakeCase.table("expenses", {
+    id: uuid().defaultRandom().primaryKey(),
+    description: varchar({ length: 100 }).notNull(),
+    category: expenseCategoryEnum().notNull(),
+    amount: integer().notNull(),
+    date: date({ mode: "string" }).notNull(),
+    seriesId: uuid().references(() => expenseSeries.id),
+    occurrence: smallint(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+    unique().on(table.seriesId, table.occurrence),
+])
+
+// Meta de cada mês. Nasce da sugestão no primeiro acesso do mês e só muda se for editada.
+export const monthlyGoals = snakeCase.table("monthly_goals", {
+    // "AAAA-MM".
+    month: varchar({ length: 7 }).primaryKey(),
+    projects: smallint().notNull(),
+    // Nulo = sem meta de valor (mês anterior sem projetos para calcular o ticket).
+    value: integer(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+})
+
+// Linha única (id = 1) com a capacidade e a meta de longo prazo. Sem linha, valem os padrões de lib/goals.ts.
+export const financeSettings = snakeCase.table("finance_settings", {
+    id: smallint().primaryKey().default(1),
+    weeklyMinutes: integer().notNull(),
+    paidPercent: smallint().notNull(),
+    projectMinutes: integer().notNull(),
+    planMinutes: integer().notNull(),
+    longTermGoal: integer().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
 })
