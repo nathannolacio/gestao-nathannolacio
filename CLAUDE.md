@@ -612,6 +612,10 @@ rascunho → enviada → aprovada
     que uma apagada à mão volte. Sem fim: criada até o 3º mês seguinte por `ensureExpenses(today)` ao abrir a tela; com N
     vezes, todas de uma vez. "Esta e as próximas"/"Todas"/encerrar ficam em `lib/expense-series.ts`.
   - `/financeiro/despesas` (`?mes=AAAA-MM`, `?nova=1` abre a janela) e `/financeiro/despesas/repetem`.
+  - Spec 4, Resumo (sem migration): `/financeiro` virou a aba Resumo (`?mes=AAAA-MM`, do primeiro mês com movimento até o atual).
+    Contas puras e testadas em `lib/summary.ts` (`realized`, `openTotals`, `forecast`); leituras em `lib/finance-data.ts`
+    (`getMoneyRows`, `getRecurring`). Atrasado entra só no mês atual da tabela "Próximos 3 meses"; "Em negociação" usa o total
+    cheio e fica fora dela. A validade da proposta saiu da página pública para `lib/proposal-validity.ts` (`validUntil`).
   - Componentes reutilizáveis: `choice-pills.tsx` (escolha única em pílulas), `financeiro/_components/month-nav.tsx`,
     `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
     `use-action.ts` (envio de Server Action com erros).

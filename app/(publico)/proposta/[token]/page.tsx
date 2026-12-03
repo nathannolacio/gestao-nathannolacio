@@ -10,6 +10,7 @@ import {
   splitPayment,
   toDiscount,
 } from "@/lib/proposal-calc";
+import { validUntil } from "@/lib/proposal-validity";
 import { db } from "@/db";
 import { bonusDisplayValue } from "@/lib/proposal-bonuses";
 import {
@@ -69,19 +70,15 @@ const fadeToSand = [
   "radial-gradient(ellipse 48% 36.08% at 50% 50%, black 94%, transparent 100%)",
 ].join(", ");
 
-// Validade da proposta em dias corridos, contada do envio (decisão de 02/11/2026). Só informa:
-// não bloqueia a aprovação. Data exibida no fuso de São Paulo (o servidor roda em UTC).
-const PROPOSAL_VALIDITY_DAYS = 7;
-// Propostas enviadas ANTES da regra de validade entrar no ar ficam com a validade em aberto
-// (decisão de 02/11/2026: as 2 já enviadas não ganham prazo depois de o cliente ter recebido o link).
-const VALIDITY_STARTS_AT = new Date("2026-11-02T16:30:00Z");
+// Texto da validade (a regra está em lib/proposal-validity.ts). Data exibida no fuso de São Paulo (o servidor roda em UTC).
 const validUntilFormat = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
   day: "2-digit",
   month: "2-digit",
 });
 function proposalValidity(sentAt: Date) {
-  const until = new Date(sentAt.getTime() + PROPOSAL_VALIDITY_DAYS * 86_400_000);
+  const until = validUntil(sentAt);
+  if (!until) return null;
   const date = validUntilFormat.format(until);
   return Date.now() > until.getTime()
     ? `A validade desta proposta terminou em ${date}. Fale comigo para confirmar as condições.`
@@ -711,7 +708,7 @@ async function Proposal({ params, searchParams }: ProposalPageProps) {
                 </div>
               )}
               {/* validade: 7 dias corridos a partir do envio (só informa; não bloqueia a aprovação; em aberto se enviada antes da regra) */}
-              {row.status === "sent" && row.sentAt && row.sentAt >= VALIDITY_STARTS_AT && (
+              {row.status === "sent" && row.sentAt && validUntil(row.sentAt) && (
                 <p className="mt-8 text-center text-sm text-(--mute)">
                   {proposalValidity(row.sentAt)}
                 </p>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 const tabs = [
+    { href: "/financeiro", label: "Resumo" },
     { href: "/financeiro/receber", label: "A receber" },
     { href: "/financeiro/despesas", label: "Despesas" },
     { href: "/financeiro/planos", label: "Planos" },
@@ -32,8 +33,8 @@ function Tabs({ active }: { active: string | null }) {
         >
             <div className="inline-flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1">
                 {tabs.map((tab) => {
-                    // startsWith: a aba continua acesa nas telas de dentro (ex.: /despesas/repetem).
-                    const current = active?.startsWith(tab.href) ?? false;
+                    // A aba continua acesa nas telas de dentro (ex.: /despesas/repetem); o Resumo é a raiz, então é exato.
+                    const current = tab.href === active || (tab.href !== "/financeiro" && !!active?.startsWith(tab.href));
                     return (
                         <Link
                             key={tab.href}
