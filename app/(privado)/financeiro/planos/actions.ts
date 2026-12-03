@@ -1,14 +1,19 @@
 "use server";
 
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
-import * as z from "zod";
+import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, plans, proposals, receivables } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { monthOf, addMonths } from "@/lib/dates";
+import { addMonths, monthOf } from "@/lib/dates";
+import { FinanceError, invalid, runFinance } from "@/lib/finance-action";
 import { todayInSaoPaulo } from "@/lib/leads";
-import { generateReceivables, insertPlan, movePlanLiveDate, planHasReceipts } from "@/lib/plan-receivables";
+import {
+    generateReceivables,
+    insertPlan,
+    movePlanLiveDate,
+    moveProjectReceivables,
+    planHasReceipts,
+} from "@/lib/plan-receivables";
 import { editOpenDue, planStatus, priceOn, withPrice } from "@/lib/plans";
 import {
     cancelPlanSchema,
@@ -19,33 +24,6 @@ import {
     updatePlanSchema,
 } from "@/lib/schemas/plan";
 
-// Regra de negócio que não passou: aborta a transação (rollback) e vira mensagem na tela.
-class PlanError extends Error {}
-
-type ActionResult = { ok: true } | { ok: false; fieldErrors: Record<string, string[] | undefined>; formError: string | null };
-
-function invalid(error: z.ZodError): ActionResult {
-    return { ok: false, fieldErrors: z.flattenError(error).fieldErrors, formError: null };
-}
-
-async function run(work: () => Promise<{ proposalId?: string | null; clientId: string }>): Promise<ActionResult> {
-    let changed;
-    try {
-        changed = await work();
-    } catch (error) {
-        if (error instanceof PlanError) return { ok: false, fieldErrors: {}, formError: error.message };
-        throw error;
-    }
-    revalidatePath("/financeiro", "layout");
-    revalidatePath("/hoje");
-    revalidatePath(`/clientes/${changed.clientId}`);
-    if (changed.proposalId) {
-        revalidatePath("/propostas");
-        revalidatePath(`/propostas/${changed.proposalId}`);
-    }
-    return { ok: true };
-}
-
 // Marca o site no ar (ou corrige a data). Na 1ª vez, se a proposta tem plano mensal, o plano nasce junto.
 export async function setProposalLive(input: unknown) {
     await requireUser();
@@ -54,16 +32,19 @@ export async function setProposalLive(input: unknown) {
     const { proposalId, liveAt } = result.data;
     const today = todayInSaoPaulo();
 
-    return run(() =>
+    return runFinance(() =>
         db.transaction(async (tx) => {
             const [proposal] = await tx
                 .select()
                 .from(proposals)
                 .where(and(eq(proposals.id, proposalId), eq(proposals.status, "approved"), isNull(proposals.deletedAt)))
                 .for("update");
-            if (!proposal) throw new PlanError("Só uma proposta aprovada pode ter site no ar.");
+            if (!proposal) throw new FinanceError("Só uma proposta aprovada pode ter site no ar.");
 
             await tx.update(proposals).set({ liveAt }).where(eq(proposals.id, proposalId));
+            // O saldo "na entrega" (recebimento do projeto sem data) ganha a data em que o site foi ao ar. Se a data
+            // for corrigida depois, o que veio dela acompanha.
+            await moveProjectReceivables(tx, proposalId, proposal.liveAt, liveAt);
 
             const [plan] = await tx.select().from(plans).where(eq(plans.proposalId, proposalId)).for("update");
             if (plan) {
@@ -87,24 +68,25 @@ export async function unsetProposalLive(input: unknown) {
     if (!result.success) return invalid(result.error);
     const { proposalId } = result.data;
 
-    return run(() =>
+    return runFinance(() =>
         db.transaction(async (tx) => {
             const [proposal] = await tx
                 .select()
                 .from(proposals)
                 .where(and(eq(proposals.id, proposalId), isNull(proposals.deletedAt)))
                 .for("update");
-            if (!proposal || proposal.liveAt === null) throw new PlanError("Este site não está marcado no ar.");
+            if (!proposal || proposal.liveAt === null) throw new FinanceError("Este site não está marcado no ar.");
 
             const [plan] = await tx.select().from(plans).where(eq(plans.proposalId, proposalId)).for("update");
             if (plan) {
                 if (await planHasReceipts(tx, plan.id)) {
-                    throw new PlanError("Já existe mensalidade recebida deste plano. Corrija a data em vez de desmarcar.");
+                    throw new FinanceError("Já existe mensalidade recebida deste plano. Corrija a data em vez de desmarcar.");
                 }
                 await tx.delete(receivables).where(eq(receivables.planId, plan.id));
                 await tx.delete(plans).where(eq(plans.id, plan.id));
             }
             await tx.update(proposals).set({ liveAt: null }).where(eq(proposals.id, proposalId));
+            await moveProjectReceivables(tx, proposalId, proposal.liveAt, null);
             return { proposalId, clientId: proposal.clientId };
         }),
     );
@@ -117,14 +99,14 @@ export async function createPlan(input: unknown) {
     const data = result.data;
     const today = todayInSaoPaulo();
 
-    return run(() =>
+    return runFinance(() =>
         db.transaction(async (tx) => {
             if (data.origin === "client") {
                 const [client] = await tx
                     .select({ id: clients.id })
                     .from(clients)
                     .where(and(eq(clients.id, data.clientId), isNull(clients.deletedAt)));
-                if (!client) throw new PlanError("Cliente não encontrado.");
+                if (!client) throw new FinanceError("Cliente não encontrado.");
                 await insertPlan(tx, { clientId: client.id, proposalId: null, liveAt: data.liveAt, value: data.value }, today);
                 return { clientId: client.id };
             }
@@ -136,9 +118,9 @@ export async function createPlan(input: unknown) {
                     and(eq(proposals.id, data.proposalId), eq(proposals.status, "approved"), isNull(proposals.deletedAt)),
                 )
                 .for("update");
-            if (!proposal || proposal.liveAt === null) throw new PlanError("Marque o site no ar antes de criar o plano.");
+            if (!proposal || proposal.liveAt === null) throw new FinanceError("Marque o site no ar antes de criar o plano.");
             const [existing] = await tx.select({ id: plans.id }).from(plans).where(eq(plans.proposalId, proposal.id));
-            if (existing) throw new PlanError("Esta proposta já tem plano.");
+            if (existing) throw new FinanceError("Esta proposta já tem plano.");
             await insertPlan(
                 tx,
                 { clientId: proposal.clientId, proposalId: proposal.id, liveAt: proposal.liveAt, value: data.value },
@@ -157,11 +139,11 @@ export async function updatePlan(input: unknown) {
     const { planId, value, from, dueDay } = result.data;
     const today = todayInSaoPaulo();
 
-    return run(() =>
+    return runFinance(() =>
         db.transaction(async (tx) => {
             const [plan] = await tx.select().from(plans).where(eq(plans.id, planId)).for("update");
-            if (!plan) throw new PlanError("Plano não encontrado.");
-            if (plan.cancelledAt !== null) throw new PlanError("Plano cancelado não pode ser editado.");
+            if (!plan) throw new FinanceError("Plano não encontrado.");
+            if (plan.cancelledAt !== null) throw new FinanceError("Plano cancelado não pode ser editado.");
 
             const wasFree = priceOn(plan.prices, from) === 0;
             const prices = withPrice(plan.prices, { from, value });
@@ -170,7 +152,14 @@ export async function updatePlan(input: unknown) {
             const open = await tx
                 .select()
                 .from(receivables)
-                .where(and(eq(receivables.planId, planId), isNull(receivables.receivedDate)))
+                .where(
+                    and(
+                        eq(receivables.planId, planId),
+                        // Só mensalidade: um "(restante)" é dívida antiga e não muda de valor.
+                        isNotNull(receivables.planMonth),
+                        isNull(receivables.receivedDate),
+                    ),
+                )
                 .for("update");
 
             for (const row of open) {
@@ -212,12 +201,12 @@ export async function cancelPlan(input: unknown) {
     if (!result.success) return invalid(result.error);
     const { planId, cancelledAt, reason, note } = result.data;
 
-    return run(() =>
+    return runFinance(() =>
         db.transaction(async (tx) => {
             const [plan] = await tx.select().from(plans).where(eq(plans.id, planId)).for("update");
-            if (!plan) throw new PlanError("Plano não encontrado.");
-            if (plan.cancelledAt !== null) throw new PlanError("Este plano já foi cancelado.");
-            if (cancelledAt < plan.liveAt) throw new PlanError("A data é anterior ao dia em que o site foi ao ar.");
+            if (!plan) throw new FinanceError("Plano não encontrado.");
+            if (plan.cancelledAt !== null) throw new FinanceError("Este plano já foi cancelado.");
+            if (cancelledAt < plan.liveAt) throw new FinanceError("A data é anterior ao dia em que o site foi ao ar.");
 
             await tx
                 .update(plans)
@@ -228,6 +217,7 @@ export async function cancelPlan(input: unknown) {
                 .where(
                     and(
                         eq(receivables.planId, planId),
+                        isNotNull(receivables.planMonth),
                         isNull(receivables.receivedDate),
                         gt(receivables.expectedDate, cancelledAt),
                     ),
@@ -243,9 +233,9 @@ async function setCourtesyNotice(input: unknown, notified: boolean) {
     if (!result.success) return invalid(result.error);
     const today = todayInSaoPaulo();
 
-    return run(async () => {
+    return runFinance(async () => {
         const [plan] = await db.select().from(plans).where(eq(plans.id, result.data.planId));
-        if (!plan || planStatus(plan, today) === "cancelled") throw new PlanError("Plano não encontrado ou cancelado.");
+        if (!plan || planStatus(plan, today) === "cancelled") throw new FinanceError("Plano não encontrado ou cancelado.");
         await db
             .update(plans)
             .set({ courtesyNoticeAt: notified ? today : null })

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { plans, receivables } from "@/db/schema";
 import { formatDayMonth, monthOf } from "@/lib/dates";
 import { addDays } from "@/lib/leads";
@@ -86,6 +87,12 @@ export function PlanCard({ plan, clientName, today }: PlanCardProps) {
                     </ul>
                 </div>
             )}
+            <Link
+                href={`/financeiro/receber?cliente=${plan.clientId}`}
+                className="mt-3 inline-block text-sm text-dourado hover:underline"
+            >
+                Ver todos os recebimentos →
+            </Link>
 
             {status !== "cancelled" && (
                 <div className="mt-4">

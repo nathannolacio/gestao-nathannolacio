@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-const tabs = [{ href: "/financeiro/planos", label: "Planos" }];
+const tabs = [
+    { href: "/financeiro/receber", label: "A receber" },
+    { href: "/financeiro/planos", label: "Planos" },
+];
 
 // Abas do Financeiro. No celular a fila rola de lado sem rolar a página. O pathname fica dentro de <Suspense>
 // pelo mesmo motivo do NavLink (cacheComponents).

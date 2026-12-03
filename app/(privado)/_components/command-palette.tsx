@@ -17,6 +17,7 @@ const quickActions: Item[] = [
     { id: "q-leads", group: "Ir para", title: "Leads", href: "/leads" },
     { id: "q-propostas", group: "Ir para", title: "Propostas", href: "/propostas" },
     { id: "q-clientes", group: "Ir para", title: "Clientes", href: "/clientes" },
+    { id: "q-receber", group: "Ir para", title: "Financeiro: a receber", href: "/financeiro/receber" },
     { id: "q-planos", group: "Ir para", title: "Financeiro: planos mensais", href: "/financeiro/planos" },
 ];
 

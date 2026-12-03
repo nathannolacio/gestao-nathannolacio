@@ -4,10 +4,7 @@ import { whatsappUrl } from "@/lib/leads";
 import { useToast } from "../../_components/toast";
 import { useAction } from "../../_components/use-action";
 import { markCourtesyNotified, undoCourtesyNotified } from "../../financeiro/planos/actions";
-
-const rowButton =
-    "cursor-pointer rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-sm text-admin-text " +
-    "transition-colors duration-150 hover:border-dourado/60 disabled:opacity-60";
+import { smallSecondary } from "../../financeiro/receber/_components/styles";
 
 // Botões da linha "Cortesias terminando": a mensagem abre pronta no WhatsApp (dá para editar antes de enviar) e
 // "Avisado" guarda a data e tira a linha do Hoje.
@@ -27,13 +24,13 @@ export function CourtesyButtons({
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <a href={whatsappUrl(phone, message)} target="_blank" rel="noopener noreferrer" className={rowButton}>
+            <a href={whatsappUrl(phone, message)} target="_blank" rel="noopener noreferrer" className={smallSecondary}>
                 WhatsApp
             </a>
             <button
                 type="button"
                 disabled={pending}
-                className={rowButton}
+                className={smallSecondary}
                 onClick={() =>
                     void run(
                         () => markCourtesyNotified({ planId }),
