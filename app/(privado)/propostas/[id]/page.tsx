@@ -26,6 +26,7 @@ import { proposalFollowUpPrompt, SITE_URL } from "@/lib/claude-prompts";
 import { PageHeader, buttonPrimary, buttonSecondary } from "../../_components/page-header";
 import { ClaudeButton } from "../../leads/_components/claude-button";
 import { FollowUpForm } from "../_components/follow-up-form";
+import { ProjectSection } from "../_components/project-section";
 import { ProposalActions } from "../_components/proposal-actions";
 import { StatusBadge } from "../_components/status-badge";
 
@@ -73,6 +74,11 @@ async function Ficha({ params }: FichaPropostaProps) {
             lead: { columns: { id: true, businessName: true, contactName: true } },
             contacts: { orderBy: { createdAt: "desc" } },
             views: { orderBy: { viewedAt: "asc" }, columns: { viewedAt: true } },
+            plan: {
+                with: {
+                    receivables: { where: { receivedDate: { isNotNull: true } }, columns: { id: true }, limit: 1 },
+                },
+            },
         },
     });
 
@@ -175,6 +181,15 @@ async function Ficha({ params }: FichaPropostaProps) {
                     { label: "Aprovada", at: proposal.approvedAt },
                 ]}
             />
+
+            {proposal.status === "approved" && (
+                <ProjectSection
+                    proposal={proposal}
+                    client={client}
+                    plan={proposal.plan && { ...proposal.plan, hasReceipts: proposal.plan.receivables.length > 0 }}
+                    today={today}
+                />
+            )}
 
             <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="space-y-8">

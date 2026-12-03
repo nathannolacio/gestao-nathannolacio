@@ -585,6 +585,20 @@ rascunho → enviada → aprovada
 - Próximo passo: MVP no ar, edição de proposta e tela de Clientes prontas. Candidatos (decidir): testes
   automatizados do cálculo (`lib/proposal-calc.ts`) e do `approveProposal`/`updateProposal`/`updateClient`,
   data de envio/aprovação na listagem, tela do modelo de textos, geração do contrato a partir dos dados do cliente.
+- Pronto: MÓDULO FINANCEIRO (dezembro de 2026), feito em 5 specs, um PR por spec, empilhados e com base na `dev`.
+  Regras puras em `lib/` com testes (`npm test`, node:test); telas em `app/(privado)/financeiro/` (layout com abas).
+  Datas como texto "AAAA-MM-DD" (São Paulo) e meses "AAAA-MM": helpers em `lib/dates.ts`.
+  - Spec 1, sites no ar e planos mensais. Migration só aditiva `20261203143524_planos_recebimentos` (`proposals.live_at`,
+    tabelas `plans` e `receivables`). "Em execução" = aprovada sem `live_at`. Marcar no ar (bloco "Projeto" da ficha da
+    proposta) cria o plano com o `hosting_monthly`; cortesia até o mesmo dia do mês seguinte e 1ª mensalidade no dia
+    seguinte. Status (Cortesia/Ativo/Cancelado) é CALCULADO (`lib/plans.ts`).
+  - `plans.prices` (jsonb) guarda os preços com data de início: reajuste não muda o passado. `billing_starts_at` é guardada
+    porque corrigir a data no ar depois de receber uma mensalidade não mexe nas cobranças.
+  - Mensalidades são linhas de `receivables`, criadas até o fim do 3º mês seguinte. Não há cron: `ensurePlanReceivables(today)`
+    (`lib/plan-receivables.ts`) completa os meses quando uma tela que as mostra abre. `plans.generated_through` impede
+    que uma mensalidade apagada à mão volte; unique (plan_id, plan_month) impede duplicar.
+  - Componentes reutilizáveis: `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
+    `use-action.ts` (envio de Server Action com erros).
 - Pronto: documento do contrato (Etapa 2A da spec, 13/11/2026, branch `feat/contrato-documento`; testado no navegador
   com banco local, inclusive o PDF). Migration NOVA e só aditiva `20261113231604_contratos` (enum `contract_kind`,
   `contract_templates`, `contracts`). Falta a Etapa 2B (status do contrato, parcelas, mensalidades, alertas).
