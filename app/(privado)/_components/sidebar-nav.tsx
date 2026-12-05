@@ -1,6 +1,6 @@
 import { logout } from "@/app/(publico)/login/actions";
 import type { ReactNode } from "react";
-import { ClientsIcon, LeadsIcon, LogoutIcon, PipelineIcon, ProposalsIcon, TemplateIcon, TodayIcon } from "./icons";
+import { ClientsIcon, FinanceIcon, LeadsIcon, LogoutIcon, PipelineIcon, ProposalsIcon, TemplateIcon, TodayIcon } from "./icons";
 import { NavLink } from "./nav-link";
 import { DueFollowUpsCount, NewLeadsCount, WaitingProposalsCount } from "./nav-counts";
 import { InstallButton } from "./install-button";
@@ -41,6 +41,9 @@ export function SidebarNav() {
         <NavGroup label="Operação">
           <NavLink href="/clientes" icon={<ClientsIcon />}>
             Clientes
+          </NavLink>
+          <NavLink href="/financeiro" icon={<FinanceIcon />}>
+            Financeiro
           </NavLink>
         </NavGroup>
 

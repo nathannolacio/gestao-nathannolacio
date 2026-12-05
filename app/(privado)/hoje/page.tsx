@@ -5,6 +5,12 @@ import { db } from "@/db";
 import { count, gte, and, inArray, isNull } from "drizzle-orm";
 import { leads } from "@/db/schema";
 import { getOptionalUser } from "@/lib/auth";
+import { formatDayMonth, pluralDays } from "@/lib/dates";
+import { chargeMessage, getOpenReceivables, receivableHref, type OpenReceivableRow } from "@/lib/finance-data";
+import { ensurePlanReceivables } from "@/lib/plan-receivables";
+import { courtesyMessage, currentPrice, greetingName, needsCourtesyNotice } from "@/lib/plans";
+import { formatBRL } from "@/lib/proposal-calc";
+import { SUSPEND_AFTER_DAYS } from "@/lib/receivables";
 import {
     addDays,
     daysBetween,
@@ -18,6 +24,9 @@ import {
 import { ChatIcon, ClockIcon, ProposalsIcon, SparkIcon } from "../_components/icons";
 import { PageHeader, StatTile, buttonSecondary } from "../_components/page-header";
 import { ActivityChart, type ActivityPoint } from "./_components/activity-chart";
+import { CourtesyButtons } from "./_components/courtesy-buttons";
+import { ChargeLink } from "../financeiro/receber/_components/charge-link";
+import { ReceiveButton } from "../financeiro/receber/_components/receive-button";
 import { PriorityBadge } from "../leads/_components/priority-badge";
 import { StageBadge } from "../leads/_components/stage-badge";
 
@@ -106,9 +115,11 @@ async function Painel() {
     const today = todayInSaoPaulo();
     // São Paulo não tem horário de verão desde 2019: o dia começa às 00:00 −03:00.
 
+    await ensurePlanReceivables(today);
+
     const activityStart = addDays(today, -(ACTIVITY_DAYS - 1));
 
-    const [due, withoutNextStep, waitingProposals, recentContacts, funnel] = await Promise.all([
+    const [due, withoutNextStep, waitingProposals, recentContacts, funnel, courtesyPlans, openReceivables] = await Promise.all([
         db.query.leads.findMany({
             where: {
                 deletedAt: { isNull: true },
@@ -143,7 +154,20 @@ async function Painel() {
             .from(leads)
             .where(and(isNull(leads.deletedAt), inArray(leads.stage, [...openLeadStages])))
             .groupBy(leads.stage),
+        db.query.plans.findMany({
+            where: { cancelledAt: { isNull: true }, courtesyNoticeAt: { isNull: true }, billingStartsAt: { gt: today } },
+            with: { client: true },
+            orderBy: { billingStartsAt: "asc" },
+        }),
+        getOpenReceivables(),
     ]);
+    // Já vem do vencimento mais antigo para o mais novo.
+    const charges = openReceivables.flatMap((row) =>
+        row.expectedDate !== null && row.expectedDate <= today ? [{ ...row, expectedDate: row.expectedDate }] : [],
+    );
+    const dueToday = charges.filter((row) => row.expectedDate === today);
+    const overdueCharges = charges.filter((row) => row.expectedDate < today);
+    const endingCourtesies = courtesyPlans.filter((plan) => needsCourtesyNotice(plan, today));
 
     // Contatos por dia (no fuso de São Paulo), com zero nos dias sem registro.
     const perDay = new Map<string, number>();
@@ -295,6 +319,58 @@ async function Painel() {
                         })}
                     </Section>
 
+                    {charges.length > 0 && (
+                        <section aria-label="Cobranças">
+                            <div className="mb-3 flex items-center justify-between gap-4">
+                                <h2 className="font-medium text-admin-text">Cobranças · {charges.length}</h2>
+                                <Link
+                                    href="/financeiro/receber"
+                                    className="text-sm text-admin-muted transition-colors hover:text-dourado"
+                                >
+                                    Ver A receber
+                                </Link>
+                            </div>
+                            <div className="admin-card divide-y divide-white/[0.05] overflow-hidden">
+                                <ChargeGroup title="Vence hoje" rows={dueToday} today={today} />
+                                <ChargeGroup title="Atrasados" rows={overdueCharges} today={today} />
+                            </div>
+                        </section>
+                    )}
+
+                    {endingCourtesies.length > 0 && (
+                        <Section
+                            title={`Cortesias terminando · ${endingCourtesies.length}`}
+                            empty=""
+                            action={{ href: "/financeiro/planos", label: "Ver planos" }}
+                        >
+                            {endingCourtesies.map((plan) => {
+                                const value = currentPrice(plan, today);
+                                const endsAt = addDays(plan.billingStartsAt, -1);
+                                const left = daysBetween(today, endsAt);
+                                return (
+                                    <ActionRow
+                                        key={plan.id}
+                                        href={`/clientes/${plan.client.id}`}
+                                        title={plan.client.name}
+                                        subtitle={`Cortesia termina em ${formatDayMonth(endsAt)} (${
+                                            left === 0 ? "hoje" : left === 1 ? "falta 1 dia" : `faltam ${left} dias`
+                                        }) · ${formatBRL(value)}/mês a partir de ${formatDayMonth(plan.billingStartsAt)}`}
+                                    >
+                                        <CourtesyButtons
+                                            planId={plan.id}
+                                            clientName={plan.client.name}
+                                            phone={plan.client.phoneNumber}
+                                            message={courtesyMessage(greetingName(plan.client), {
+                                                billingStartsAt: plan.billingStartsAt,
+                                                value,
+                                            })}
+                                        />
+                                    </ActionRow>
+                                );
+                            })}
+                        </Section>
+                    )}
+
                     <Section title="Propostas aguardando resposta" empty="Nenhuma proposta enviada esperando resposta.">
                         {waitingProposals.map((proposal) => {
                             const days = proposal.sentAt ? daysBetween(todayInSaoPaulo(proposal.sentAt), today) : null;
@@ -400,6 +476,91 @@ function Section({
                 <ul className="admin-card divide-y divide-white/[0.05] overflow-hidden">{children}</ul>
             )}
         </section>
+    );
+}
+
+function ChargeGroup({
+    title,
+    rows,
+    today,
+}: {
+    title: string;
+    rows: (OpenReceivableRow & { expectedDate: string })[];
+    today: string;
+}) {
+    if (rows.length === 0) return null;
+    return (
+        <div>
+            <h3 className="px-4 pt-3 text-xs text-admin-muted">{title}</h3>
+            <ul className="divide-y divide-white/[0.05]">
+                {rows.map((row) => {
+                    const late = daysBetween(row.expectedDate, today);
+                    return (
+                        <ActionRow
+                            key={row.id}
+                            href={receivableHref(row)}
+                            title={row.client.name}
+                            subtitle={
+                                <>
+                                    {row.description} · {formatBRL(row.expectedAmount)} ·{" "}
+                                    <span className={late > 0 ? "text-red-300" : "text-dourado"}>
+                                        {late > 0 ? `${pluralDays(late)} de atraso` : "vence hoje"}
+                                    </span>
+                                    {row.lastChargedAt && ` · Cobrado em ${formatDayMonth(row.lastChargedAt)}`}
+                                    {late >= SUSPEND_AFTER_DAYS && (
+                                        <span className="mt-1 block w-fit rounded-full border border-rose-300/40 px-2 py-0.5 text-rose-300">
+                                            15+ dias: o contrato permite suspender
+                                        </span>
+                                    )}
+                                </>
+                            }
+                        >
+                            <span className="flex items-center gap-2">
+                                <ChargeLink
+                                    id={row.id}
+                                    phone={row.client.phoneNumber}
+                                    message={chargeMessage(row, today)}
+                                    overdue={late > 0}
+                                />
+                                <ReceiveButton
+                                    row={{
+                                        id: row.id,
+                                        description: row.description,
+                                        amount: row.expectedAmount,
+                                        date: row.expectedDate,
+                                    }}
+                                    subtitle={`${row.client.name} · ${row.description} de ${formatDayMonth(row.expectedDate)}`}
+                                    today={today}
+                                />
+                            </span>
+                        </ActionRow>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+}
+
+// Linha com botões de ação: só o texto é link (botão dentro de link não funciona).
+function ActionRow({
+    href,
+    title,
+    subtitle,
+    children,
+}: {
+    href: string;
+    title: string;
+    subtitle: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3">
+            <Link href={href} className="min-w-0 flex-1 basis-60 hover:text-dourado">
+                <span className="block text-sm font-medium wrap-break-word">{title}</span>
+                <span className="block text-xs text-admin-muted wrap-break-word">{subtitle}</span>
+            </Link>
+            {children}
+        </li>
     );
 }
 

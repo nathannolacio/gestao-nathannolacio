@@ -585,6 +585,46 @@ rascunho → enviada → aprovada
 - Próximo passo: MVP no ar, edição de proposta e tela de Clientes prontas. Candidatos (decidir): testes
   automatizados do cálculo (`lib/proposal-calc.ts`) e do `approveProposal`/`updateProposal`/`updateClient`,
   data de envio/aprovação na listagem, tela do modelo de textos, geração do contrato a partir dos dados do cliente.
+- Pronto: MÓDULO FINANCEIRO (dezembro de 2026), feito em 5 specs, um PR por spec, empilhados e com base na `dev`.
+  Regras puras em `lib/` com testes (`npm test`, node:test); telas em `app/(privado)/financeiro/` (layout com abas).
+  Datas como texto "AAAA-MM-DD" (São Paulo) e meses "AAAA-MM": helpers em `lib/dates.ts`.
+  - Spec 1, sites no ar e planos mensais. Migration só aditiva `20261203143524_planos_recebimentos` (`proposals.live_at`,
+    tabelas `plans` e `receivables`). "Em execução" = aprovada sem `live_at`. Marcar no ar (bloco "Projeto" da ficha da
+    proposta) cria o plano com o `hosting_monthly`; cortesia até o mesmo dia do mês seguinte e 1ª mensalidade no dia
+    seguinte. Status (Cortesia/Ativo/Cancelado) é CALCULADO (`lib/plans.ts`).
+  - `plans.prices` (jsonb) guarda os preços com data de início: reajuste não muda o passado. `billing_starts_at` é guardada
+    porque corrigir a data no ar depois de receber uma mensalidade não mexe nas cobranças.
+  - Mensalidades são linhas de `receivables`, criadas até o fim do 3º mês seguinte. Não há cron: `ensurePlanReceivables(today)`
+    (`lib/plan-receivables.ts`) completa os meses quando uma tela que as mostra abre. `plans.generated_through` impede
+    que uma mensalidade apagada à mão volte; unique (plan_id, plan_month) impede duplicar.
+  - Spec 2, recebimentos (sem migration). Bloco "Recebimentos" na ficha da proposta aprovada: a sugestão vem da forma de pagamento
+    (`suggestReceivables` em `lib/receivables.ts`) e só é gravada ao salvar. Situação (Previsto/Vence hoje/Atrasado/Recebido/
+    Sem data) é CALCULADA (`situationOf`). Marcar o site no ar dá data às linhas do projeto que estão sem data.
+  - "Recebi" com valor menor pergunta: "Ainda vou receber" cria "<descrição> (restante)" sem data; "Não vou receber" encerra.
+    "Desfazer" volta a previsto, mas NÃO apaga o "(restante)" criado.
+  - `/financeiro/receber` (`?ver=recebidos`, `?mes=AAAA-MM`, `?cliente=<id>`, âncora `#sem-data`) e "Cobranças" em `/hoje`.
+    Cobrar abre o WhatsApp com a mensagem e grava `last_charged_at`; o envio é manual. Leituras em `lib/finance-data.ts`;
+    erros de regra nas actions via `FinanceError`/`runFinance` (`lib/finance-action.ts`).
+  - Spec 3, despesas. Migration só aditiva `20261203150004_despesas` (`expenses`, `expense_series` e 2 enums). "Paga" não é coluna:
+    data de hoje ou passada = paga (`isPaid` em `lib/expenses.ts`). Categorias fixas no enum.
+  - Despesa que repete = uma regra (`expense_series`) + ocorrências numeradas em `expenses`. As datas saem da âncora
+    (`anchor_date` + `anchor_occurrence`): mudar o dia "desta em diante" move a âncora, sem criar outra regra. `generated` impede
+    que uma apagada à mão volte. Sem fim: criada até o 3º mês seguinte por `ensureExpenses(today)` ao abrir a tela; com N
+    vezes, todas de uma vez. "Esta e as próximas"/"Todas"/encerrar ficam em `lib/expense-series.ts`.
+  - `/financeiro/despesas` (`?mes=AAAA-MM`, `?nova=1` abre a janela) e `/financeiro/despesas/repetem`.
+  - Spec 4, Resumo (sem migration): `/financeiro` virou a aba Resumo (`?mes=AAAA-MM`, do primeiro mês com movimento até o atual).
+    Contas puras e testadas em `lib/summary.ts` (`realized`, `openTotals`, `forecast`); leituras em `lib/finance-data.ts`
+    (`getMoneyRows`, `getRecurring`). Atrasado entra só no mês atual da tabela "Próximos 3 meses"; "Em negociação" usa o total
+    cheio e fica fora dela. A validade da proposta saiu da página pública para `lib/proposal-validity.ts` (`validUntil`).
+  - Spec 5, metas. Migration só aditiva `20261203150902_metas` (`monthly_goals`, `finance_settings` de linha única e
+    `proposals.worked_minutes`). Horas em MINUTOS inteiros. Regras e testes em `lib/goals.ts`; leitura em `lib/goal-data.ts`.
+  - A meta do mês nasce no 1º acesso ao Resumo ou às Metas (`ensureGoal`) e só muda se editada; mês sem acesso fica "sem meta".
+    Sugestão: 1 projeto a mais no mesmo ticket; no limite de horas, +20% no ticket (`PRICE_STEP_PERCENT`). A meta de valor
+    usa o VALOR FECHADO (proposta aprovada no mês, Pix já com desconto), não o recebido. Decisões fáceis de trocar.
+  - Capacidade usa o tempo médio medido; a estimativa manual só vale enquanto nenhum projeto no ar tem horas informadas.
+  - Componentes reutilizáveis: `choice-pills.tsx` (escolha única em pílulas), `financeiro/_components/month-nav.tsx`,
+    `_components/modal.tsx` (janela em <dialog>), `toast.tsx` (aviso com Desfazer) e
+    `use-action.ts` (envio de Server Action com erros).
 - Pronto: documento do contrato (Etapa 2A da spec, 13/11/2026, branch `feat/contrato-documento`; testado no navegador
   com banco local, inclusive o PDF). Migration NOVA e só aditiva `20261113231604_contratos` (enum `contract_kind`,
   `contract_templates`, `contracts`). Falta a Etapa 2B (status do contrato, parcelas, mensalidades, alertas).

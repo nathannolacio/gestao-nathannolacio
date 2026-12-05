@@ -418,6 +418,15 @@ export async function revertToDraft(input: unknown) {
         return { ok: false as const, formError: "Proposta inválida." };
     }
 
+    // Voltar a rascunho com o site no ar deixaria um plano cobrando uma proposta não aprovada.
+    const current = await db.query.proposals.findFirst({
+        where: { id: result.data.id, deletedAt: { isNull: true } },
+        columns: { liveAt: true },
+    });
+    if (current?.liveAt) {
+        return { ok: false as const, formError: "Desmarque o site no ar antes." };
+    }
+
     const updated = await db
         .update(proposals)
         .set({
@@ -429,7 +438,7 @@ export async function revertToDraft(input: unknown) {
             cardInstallments: null,
             updatedAt: new Date(),
         })
-        .where(and(eq(proposals.id, result.data.id), isNull(proposals.deletedAt)))
+        .where(and(eq(proposals.id, result.data.id), isNull(proposals.deletedAt), isNull(proposals.liveAt)))
         .returning({ id: proposals.id });
 
     if (updated.length === 0) {

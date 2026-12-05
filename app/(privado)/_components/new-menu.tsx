@@ -8,6 +8,7 @@ const entries = [
     { href: "/leads/novo", label: "Novo lead", hint: "Cadastro manual" },
     { href: "/leads/importar", label: "Importar lista", hint: "Lote de prospecção" },
     { href: "/propostas/nova", label: "Nova proposta", hint: "Cliente novo ou existente" },
+    { href: "/financeiro/despesas?nova=1", label: "Nova despesa", hint: "Avulsa ou que repete" },
 ];
 
 // Botão "Novo" da barra do topo: criar qualquer coisa de qualquer tela.
