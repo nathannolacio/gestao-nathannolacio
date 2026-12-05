@@ -1,4 +1,8 @@
 # Sobre este projeto
+**Leia `docs/contexto-projeto.md` antes de qualquer tarefa.** Ele resume o que é o sistema, a relação com a Central
+(sistemas separados), os papéis (Produto, Agente de Produto, Tech Lead, Dev, QA e Comercial) e o registro de decisões.
+Decisão nova entra lá no mesmo PR.
+
 Sistema de gestão pessoal para minha atuação como prestador de serviços
 de tecnologia (sites institucionais, landing pages e sistemas sob medida).
 Uso individual: apenas eu acesso o sistema. A única parte acessada por
