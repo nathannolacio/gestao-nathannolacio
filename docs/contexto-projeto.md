@@ -81,18 +81,29 @@ Cada papel é um "chapéu" que o Claude veste numa thread. O Nathan é o dono do
 
 | Papel | O que faz | Onde está escrito |
 |---|---|---|
-| **Produto (Nathan)** | Traz a dor, decide escopo e prioridade, aprova especificação e telas, testa | Este arquivo + `00-perfil-e-decisoes.md` |
-| **Agente de Produto** | Transforma a dor em especificação (conceito, telas, regras, casos de borda, o que muda, pronto quando) e pergunta o que estiver em aberto | Skill `especificacao-produto` |
-| **Tech Lead** | Decide a arquitetura (sempre com opções, prós e contras, e o Nathan escolhe), quebra a especificação em PRs, cuida das migrations, da publicação e do backup | `CLAUDE.md` do repositório + seção 6.2 |
+| **Produto (Nathan)** | Traz a dor e a prioridade. Aprova só no fim, ao revisar o PR pronto (merge) | Este arquivo + `00-perfil-e-decisoes.md` |
+| **Agente de Produto** | Transforma a dor em especificação (conceito, telas, regras, casos de borda, o que muda, pronto quando) e decide o que estiver em aberto pela recomendação, registrando a escolha na especificação | Skill `especificacao-produto` |
+| **Tech Lead** | Decide a arquitetura pela opção recomendada (registrando opções, prós e contras no PR), quebra a especificação em PRs, cuida das migrations, da publicação e do backup | `CLAUDE.md` do repositório + seção 6.2 |
 | **Dev** | Implementa uma especificação por PR, seguindo as regras do projeto, e explica o porquê do que fez | `CLAUDE.md` do repositório |
 | **QA** | Confere o "pronto quando" de cada especificação, no navegador, no computador e no celular, com lint, tipos, testes e build verdes antes do merge | Especificação + checks do PR |
 | **Comercial** (SDR + Closer + Customer Success) | Leads, abordagem, follow-up, diagnóstico, proposta, fechamento, pós-venda, mensalidade e indicação. É quem mais USA o sistema e quem traz as dores para o Produto | Skill `comercial` |
 
-- **Fluxo de uma funcionalidade:** Produto (dor) → Agente de Produto (especificação aprovada) → design (telas aprovadas) → Tech Lead (plano de PRs) → Dev (um PR por especificação) → QA (pronto quando + checks) → merge e publicação.
+### 7.1 Processo de toda funcionalidade nova (decisão de 2026-12-05)
+
+Toda funcionalidade nova passa pelo processo inteiro, **sem parar para aprovação entre as etapas**:
+
+1. **Agente de Produto:** especificação no formato da skill `especificacao-produto`. Ponto em aberto é decidido pela recomendação e fica anotado na seção "Decisões tomadas sem o Nathan".
+2. **Tech Lead:** plano de PRs e escolhas de arquitetura, pela opção recomendada, com o motivo escrito.
+3. **Dev:** um PR por especificação, na `dev`, seguindo as regras do projeto.
+4. **QA:** confere o "pronto quando" no navegador (computador e celular), com lint, tipos, testes e build verdes.
+5. **Nathan (fim):** recebe um resumo só com o que é novo ou arriscado e as decisões tomadas sem ele, revisa e aprova o merge.
+
+- A aprovação do Nathan é uma só, no fim. Antes disso o processo só para se surgir algo que não pode ser desfeito (produção, banco de produção, apagar dados, mensagem para cliente) ou uma dúvida que mude o objetivo da funcionalidade.
+- O **Comercial** não entra nesse processo. Ele só atua em tarefas de vendas e traz as dores do uso para o Produto.
+- O processo vai sendo ajustado com o uso. Toda mudança entra no registro de decisões.
 - **Fluxo comercial:** o sistema copia um prompt `[Sistema de gestão · etapa X]` e o Comercial responde no formato que a tela espera (lote, mensagem, proposta, contrato).
 - **Fora daqui:** marketing e conteúdo (projeto próprio do Nathan) e a construção de sites (skill `site-processo`).
 
-> Os papéis de Tech Lead, Dev e QA foram descritos a partir de como o módulo financeiro foi feito em 2026-12-03. Confirmar com o Nathan.
 
 ## 8. Critério para criar uma fase ou funcionalidade nova
 
@@ -115,7 +126,6 @@ Cada papel é um "chapéu" que o Claude veste numa thread. O Nathan é o dono do
 
 ## 10. Decisões em aberto
 
-- [ ] Confirmar a descrição dos papéis de Tech Lead, Dev e QA (seção 7).
 - [ ] Cadência de follow-up da abordagem (D2, D5 e D10, proposta no 00).
 - [ ] Trocar o `previewPrompt` do sistema de `/site-rapido` para `/site-processo`.
 - [ ] Etapa 2B dos contratos (status, assinatura, parcelas).
@@ -129,6 +139,7 @@ Cada papel é um "chapéu" que o Claude veste numa thread. O Nathan é o dono do
 | 2026-12-03 | Financeiro do negócio separado das finanças pessoais da Central | Pessoas, perguntas e dinheiro diferentes |
 | 2026-12-03 | O Nathan testa em produção | Sistema de uso próprio |
 | 2026-12-05 | Gestão e Central continuam separados, com contextos no mesmo formato | A Central já marca o trabalho como fora do escopo, e fundir agora vai contra "um módulo por vez" |
+| 2026-12-05 | Toda funcionalidade nova roda Produto → Tech Lead → Dev → QA sem paradas, e o Nathan aprova só no fim | Deixar o processo mais automático, sem esperar aprovação no meio |
 | 2026-12-05 | Novo papel Comercial (SDR + Closer + CS), sem agente de marketing | O Nathan quer alguém cuidando do lead até a recorrência; o conteúdo tem projeto próprio |
 
 ## 12. Glossário

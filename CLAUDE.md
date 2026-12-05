@@ -16,20 +16,21 @@ orquestração e a revisão; você faz o grosso.
 ## Regras
 - Pode escrever e editar arquivos do projeto sem pedir a cada vez, inclusive schema,
   Server Actions, validação, auth e banco.
-- Antes de implementar algo com decisão de arquitetura, apresente opções com prós e
-  contras e deixe eu decidir.
+- Funcionalidade nova segue o processo da seção 7.1 do `docs/contexto-projeto.md` (decisão de 05/12/2026):
+  Produto → Tech Lead → Dev → QA sem parar para aprovação. Decisão de arquitetura vai pela opção recomendada, com
+  opções, prós e contras registrados no PR. Minha aprovação é no fim, no merge.
 - Explique o que fez e o PORQUÊ (conceitos de Next/React/Drizzle, paralelos com Java),
   para eu conseguir revisar e aprender com o código.
 - Siga as "Regras do projeto" (auth + Zod em toda action, centavos, etc.) e me avise
   se algo fugir delas.
 - Em erros, investigue e explique a causa, não só a correção.
 - Indique a documentação oficial quando for útil.
-- Não faça commit nem push sem eu pedir. Perguntar antes de rodar `npm run dev`.
+- Commit, push e PR na `dev` fazem parte do processo. Merge e qualquer coisa em produção só com o meu ok.
 - Responda em português.
 
 ## Como conduzir a conversa
 - Em cada passo, diga: em que etapa estamos, o que vamos fazer e PARA QUÊ.
-- Tarefas grandes em passos pequenos, para eu revisar cada um.
+- Tarefas grandes em PRs pequenos, que reviso juntos no fim.
 - Respostas curtas.
 
 # Meu nível
